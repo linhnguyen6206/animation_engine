@@ -18,6 +18,9 @@ public:
     BVHReader reader;
     reader.load("../motions/Beta/walking.bvh", _skeleton, _walk);
     _drawer.showAxes = true;
+    _heading = 0.0f;
+    _pos = vec3(0.0f);
+    _speed = 120.0f;
   }
 
   virtual void scene()
@@ -43,10 +46,31 @@ public:
   {
     _walk.update(_skeleton, elapsedTime());
 
-    // TODO: Your code here
+    //Compute forward direction from heading
+    vec3 forward(sin(_heading), 0.0f, cos(_heading));
 
-    // TODO: Override the default camera to follow the character
-    // lookAt(pos, look, vec3(0, 1, 0));
+    // Pin root X/Z from the BVH and update with the tracked position
+    _pos += forward * _speed * dt();
+
+    Joint* root = _skeleton.getRoot();
+    vec3 rootPos = root->getLocalTranslation();
+    rootPos.x = _pos.x;
+    rootPos.z = _pos.z;
+    root->setLocalTranslation(rootPos);
+
+    // Turn the body to match the heading
+    quat headingRot = angleAxis(_heading, vec3(0.0f, 1.0f, 0.0f));
+    root->setLocalRotation(headingRot * root->getLocalRotation());
+
+    // Recompute global transforms so the head position is updated
+    _skeleton.fk();
+    // Override the default amera to follow behind the character's head
+    Joint* head = _skeleton.getByName("Beta:Head");
+    vec3 headPos = (head != nullptr) ? head->getGlobalTranslation() : root->getGlobalTranslation();
+
+    vec3 globalPos = headPos - forward * 250.0f + vec3(0.0f, 50.0f, 0.0f);
+    vec3 globalLookPos = headPos + forward * 100.0f;
+    lookAt(globalPos, globalLookPos, vec3(0, 1, 0));
 
     // update heading when key is down
     if (keyIsDown('D')) _heading -= 0.05;
@@ -55,7 +79,8 @@ public:
 
 protected:
   float _heading;
-
+  vec3 _pos;
+  float _speed;
   Motion _walk;
   Skeleton _skeleton;
   atkui::SkeletonDrawer _drawer;

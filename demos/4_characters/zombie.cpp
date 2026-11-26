@@ -34,9 +34,20 @@ public:
 
       Motion result;
       result.setFramerate(motion.getFramerate());
-      // todo: your code here
-      result.appendKey(motion.getKey(0));
+      
+      // Compute offset rotation from frame 0
+      Pose firstPose = motion.getKey(0);
+      quat leftOffset = leftLocalRot * inverse(firstPose.jointRots[leftArm->getID()]);
+      quat rightOffset = rightLocalRot * inverse(firstPose.jointRots[rightArm->getID()]);
 
+      for (int i = 0; i < motion.getNumKeys(); i++) {
+         Pose pose = motion.getKey(i);
+         pose.jointRots[leftArm->getID()] = leftOffset * pose.jointRots[leftArm->getID()];
+         pose.jointRots[rightArm->getID()] = rightOffset * pose.jointRots[rightArm->getID()];
+         pose.jointRots[leftElbow->getID()] = elbowLocalRot;
+         pose.jointRots[rightElbow->getID()] = elbowLocalRot;
+         result.appendKey(pose);
+      }
       return result;
    }
 
@@ -53,9 +64,15 @@ public:
 
       Motion result;
       result.setFramerate(motion.getFramerate());
-      // todo: your code here
-      result.appendKey(motion.getKey(0));
-
+      
+      for (int i = 0; i < motion.getNumKeys(); i++) {
+         Pose pose = motion.getKey(i);
+         pose.jointRots[leftArm->getID()] = leftRot;
+         pose.jointRots[rightArm->getID()] = rightRot;
+         pose.jointRots[leftElbow->getID()] = elbowRot;
+         pose.jointRots[rightElbow->getID()] = elbowRot;
+         result.appendKey(pose);
+      }
       return result;
    }
 
@@ -103,4 +120,3 @@ int main(int argc, char** argv) {
    viewer.run();
    return 0;
 }
-
