@@ -33,10 +33,30 @@ public:
       Motion result;
       result.setFramerate(motion.getFramerate());
 
-      // todo: your code here
       Pose pose = motion.getKey(0);
-      result.appendKey(pose);
+      vec3 p0 = pose.rootPos;
+      //starting orientation in frame 0
+      quat q0 = pose.jointRots[0];
+
+      //the direction in space
+      vec3 forward = q0 * vec3(0, 0, 1);
+
+      //Extract the heading
+      double initialHeading = atan2(forward.x, forward.z);
+      //Compute the delta rotation
+      double deltaHeading = heading - initialHeading;
+      quat deltaRot = glm::angleAxis((float)deltaHeading, vec3(0, 1, 0));
       
+      //Transform every frame in the motion
+      for (int i = 0; i < motion.getNumKeys(); i++) {
+         Pose pose = motion.getKey(i);
+
+         pose.rootPos = deltaRot * (pose.rootPos - p0) + pos;
+
+         pose.jointRots[0] = deltaRot * pose.jointRots[0];
+         
+         result.appendKey(pose);
+      }
       return result;
    }
 
@@ -112,4 +132,3 @@ int main(int argc, char** argv)
    viewer.run();
    return 0;
 }
-

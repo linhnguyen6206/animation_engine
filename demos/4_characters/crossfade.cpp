@@ -25,6 +25,37 @@ public:
     BVHReader reader;
     reader.load(filename, skeleton_, motion2_);
   }
+  Motion reorient(const Motion& motion, const vec3& pos, float heading)
+  {
+    Motion result;
+    result.setFramerate(motion.getFramerate());
+
+    Pose pose = motion.getKey(0);
+    vec3 p0 = pose.rootPos;
+    //starting orientation in frame 0
+    quat q0 = pose.jointRots[0];
+
+    //the direction in space
+    vec3 forward = q0 * vec3(0, 0, 1);
+
+    //Extract the heading
+    double initialHeading = atan2(forward.x, forward.z);
+    //Compute the delta rotation
+    double deltaHeading = heading - initialHeading;
+    quat deltaRot = glm::angleAxis((float)deltaHeading, vec3(0, 1, 0));
+      
+    //Transform every frame in the motion
+    for (int i = 0; i < motion.getNumKeys(); i++) {
+      Pose pose = motion.getKey(i);
+
+      pose.rootPos = deltaRot * (pose.rootPos - p0) + pos;
+
+      pose.jointRots[0] = deltaRot * pose.jointRots[0];
+         
+      result.appendKey(pose);
+    }
+    return result;
+  }
 
   void crossfade(int numBlendFrames)
   {
@@ -37,7 +68,34 @@ public:
     int start1 = motion1_.getNumKeys() - numBlendFrames;
     int start2 = 0;
 
-    // TODO: Your code here
+    blend_.clear();
+    blend_.setFramerate(motion1_.getFramerate());
+
+    //Align motion2 to motion1's pose at start 1
+    Pose fPose = motion1_.getKey(start1);
+    vec3 fDir = fPose.jointRots[0] * vec3(0, 0, 1);
+    float fHeading = atan2(fDir.x, fDir.z);
+
+    Motion alignedMotion2 = reorient(motion2_, fPose.rootPos, fHeading);
+
+    //Append frames from motion 1 before transitioning
+    for (int i = 0; i < start1; i++) {
+      blend_.appendKey(motion1_.getKey(i));
+    }
+
+    //Crossfade between motion 1 and aligned motion2
+    for (int i = 0; i < numBlendFrames; i++) {
+      float alpha = (float)i / (float)numBlendFrames;
+      Pose p1 = motion1_.getKey(start1 + i);
+      Pose p2 = alignedMotion2.getKey(start2 + i);
+      Pose blended = Pose::Lerp(p1, p2, alpha);
+      blend_.appendKey(blended);
+    }
+
+    //Append frames from motion 2 after the transition
+    for (int i = start2 + numBlendFrames; i < alignedMotion2.getNumKeys(); i++) {
+      blend_.appendKey(alignedMotion2.getKey(i));
+    }
   }
 
   void save(const std::string &filename)
