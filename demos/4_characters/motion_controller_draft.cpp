@@ -43,7 +43,7 @@ public:
     float upperBodyAlpha = 0.0f;
     float upperBodyTargetAlpha = 0.0f;
     float upperBodyFadeSpeed = 4.0f;
-    int spliceRootJointId = -1; // e.g., skeleton->getByName("Beta:Spline1")->getID()
+    int spliceRootJointId = -1; 
 
     // Procedural layer flags
     bool zombieArmsEnabled = false;
@@ -52,6 +52,28 @@ public:
         BVHReader reader;
         reader.load("../motions/Linh/Linh0.bvh", _skeleton, _idle);
         reader.load("../motions/Linh/Linh1.bvh", _skeleton, _motion);
+
+        for (int i = 0; i < _idle.getNumKeys(); i++)
+        {
+
+            Transform trans;
+            trans.setR(quat(-0.7071, 0.7071, 0, 0));
+            Pose pose = _idle.getKey(i);
+            pose.jointRots[0] = trans.r() * pose.jointRots[0]; //*= quat(-0.7071,0.7071, 0,0);
+            pose.rootPos = trans.transformPoint(_idle.getKey(i).rootPos);
+            _idle.editKey(i, pose);
+        }
+
+        for (int i = 0; i < _motion.getNumKeys(); i++)
+        {
+
+            Transform trans;
+            trans.setR(quat(-0.7071, 0.7071, 0, 0));
+            Pose pose = _motion.getKey(i);
+            pose.jointRots[0] = trans.r() * pose.jointRots[0]; //*= quat(-0.7071,0.7071, 0,0);
+            pose.rootPos = trans.transformPoint(_motion.getKey(i).rootPos);
+            _motion.editKey(i, pose);
+        }
 
         skeleton = &_skeleton;
         Joint* spline = skeleton->getByName("Beta:Spine1");
@@ -204,7 +226,6 @@ private:
 
     Pose firstPose = motion.getKey(0);
     vec3 startPos = firstPose.rootPos;
-    // Keep Y height from the clip; align X and Z to the target position
     vec3 offset(pos.x - startPos.x, 0.0f, pos.z - startPos.z);
 
     vec3 startFwd = firstPose.jointRots[0] * vec3(0, 0, 1);
